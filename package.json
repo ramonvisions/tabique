@@ -1,0 +1,34 @@
+{
+  "name": "tabique",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "PWA para dibujar planos eléctricos de viviendas con el dedo.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "assets": "node scripts/make-icons.mjs && python3 scripts/make-fonts.py",
+    "e2e": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-semi-condensed": "^6.0.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.63.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
