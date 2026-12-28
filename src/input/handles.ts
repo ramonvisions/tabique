@@ -2,6 +2,7 @@ import { p1, p2, pointAt, rotate } from '../model/geometry'
 import { find, symOf, wallOf } from '../model/ops'
 import type { Doc, Id, Pt } from '../model/types'
 import { connPath } from '../render/connection'
+import { nameBox } from '../render/scene'
 import { SYMBOLS } from '../symbols/library'
 
 export interface Handle {
@@ -36,7 +37,15 @@ export function handlesFor(doc: Doc, sel: readonly Id[], pxPerCm: number): Handl
       const q = rotate({ x: ((b.x0 + b.x1) / 2) * e.k, y }, e.rot)
       return { x: e.x + q.x, y: e.y + q.y }
     }
-    const top = b.y0 * e.k
+    let top = b.y0 * e.k
+    // Si el nombre está en medio, el tirador va detrás de él.
+    const n = nameBox(e)
+    if (n) {
+      const c = rotate({ x: n.cx - e.x, y: n.cy - e.y }, -e.rot)
+      const a = (e.rot * Math.PI) / 180
+      const half = (Math.abs(Math.sin(a)) * n.w + Math.abs(Math.cos(a)) * n.h) / 2
+      if (Math.abs(c.x) < 30 * e.k) top = Math.min(top, c.y - half)
+    }
     return [{ key: 'rot', p: at(top - 34 / pxPerCm), from: at(top - 5 / pxPerCm), kind: 'rot' }]
   }
   if (e.t === 'conn') {

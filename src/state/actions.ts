@@ -236,14 +236,20 @@ export function rooms(doc: Doc): Room[] {
   return roomsOf
 }
 
+/** Con la herramienta Nombre no se deja nada elegido: se va de uno a otro. */
+const afterNaming = () => ({ naming: null, room: null, sel: get().tool === 'text' ? [] : get().sel })
+export const closeNaming = () => set(afterNaming())
+
 export function saveName(text: string): void {
   const s = get()
   const n = s.naming
   if (!n) return
   const t = text.replace(/\s+$/g, '').slice(0, 80)
+  const old = n.id ? find(s.doc, n.id) : undefined
+  if (old?.t === 'sym') return commit(patch(s.doc, old.id, { name: t.trim().slice(0, 40) || undefined }), afterNaming())
   if (n.id) {
     if (!t) commit(remove(s.doc, [n.id]), { naming: null, sel: [] })
-    else commit(patch(s.doc, n.id, { text: t }), { naming: null })
+    else commit(patch(s.doc, n.id, { text: t }), afterNaming())
     return
   }
   if (!t) return set({ naming: null })

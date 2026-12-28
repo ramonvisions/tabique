@@ -5,7 +5,7 @@ import type { Conn, Doc, Id, Label, Opening, Pt, Sym, Wall } from '../model/type
 import { SYMBOLS } from '../symbols/library'
 import { connPath } from './connection'
 import { textWidth } from './metrics'
-import { CONN, INK, INK_SOFT, PAPER } from './palette'
+import { CONN, ELEC, INK, INK_SOFT, PAPER } from './palette'
 import { arc, closed, isText, line } from './prims'
 import type { Node, PathPrim, Prim } from './prims'
 
@@ -96,10 +96,47 @@ function openingNode(o: Opening, w: Wall): Node {
   }
 }
 
+const NAME_SIZE = 32
+
+/** Sitio del nombre de un símbolo: siempre derecho y pegado a su dibujo. */
+export function nameBox(s: Sym): { cx: number; cy: number; w: number; h: number; size: number } | null {
+  if (!s.name) return null
+  const size = NAME_SIZE * s.k
+  const w = textWidth(s.name, size, 600)
+  const h = size * 0.8
+  const d = SYMBOLS[s.s]
+  const room = rotate({ x: 0, y: -1 }, s.rot)
+  // Sin lado elegido, hacia la habitación si es de pared y a la derecha si es de techo.
+  const u = s.nameAt
+    ? { left: { x: -1, y: 0 }, right: { x: 1, y: 0 }, up: { x: 0, y: -1 }, down: { x: 0, y: 1 } }[s.nameAt]
+    : d.mount === 'wall'
+      ? room
+      : { x: 1, y: 0 }
+  const c = symCorners(s)
+  const mid = { x: (c[0].x + c[2].x) / 2, y: (c[0].y + c[2].y) / 2 }
+  const reach = Math.max(...c.map((p) => (p.x - mid.x) * u.x + (p.y - mid.y) * u.y))
+  const far = reach + (Math.abs(u.x) * w) / 2 + (Math.abs(u.y) * h) / 2 + 5 * s.k
+  let cx = mid.x + u.x * far
+  let cy = mid.y + u.y * far
+  if (d.mount === 'wall' && Math.abs(u.x * room.x + u.y * room.y) < 0.5) {
+    // A un costado del mecanismo: que no se meta en la pared.
+    const half = (Math.abs(room.x) * w) / 2 + (Math.abs(room.y) * h) / 2
+    const over = 4 * s.k - ((cx - s.x) * room.x + (cy - s.y) * room.y - half)
+    if (over > 0) {
+      cx += room.x * over
+      cy += room.y * over
+    }
+  }
+  return { cx, cy, w, h, size }
+}
+
 function symNode(s: Sym): Node {
   const prims = SYMBOLS[s.s].prims
   const upright = prims.some(isText) ? prims.map((p) => (isText(p) && p.up ? { ...p, rot: -s.rot } : p)) : prims
-  return { m: [s.x, s.y, s.rot, s.k], p: upright }
+  const draw: Node = { m: [s.x, s.y, s.rot, s.k], p: upright }
+  const n = nameBox(s)
+  if (!n) return draw
+  return { g: [draw, { p: [{ t: s.name!, x: n.cx, y: n.cy, size: n.size, f: ELEC, a: 'middle', wt: 600, halo: n.size * 0.34 }] }] }
 }
 
 export const LINE_GAP = 1.15
@@ -116,7 +153,8 @@ function labelNode(l: Label): Node {
       size: l.size,
       f: INK,
       a: 'middle' as const,
-      wt: 600 as const
+      wt: 600 as const,
+      halo: l.size * 0.3
     }))
   }
 }
@@ -243,8 +281,11 @@ export function docBox(doc: Doc, measures = false): Box {
     if (e.t === 'wall') {
       const m = e.th / 2 + (measures ? 24 : 0)
       grow(grow(b, p1(e), m), p2(e), m)
-    } else if (e.t === 'sym') for (const p of symCorners(e)) grow(b, p)
-    else if (e.t === 'text') {
+    } else if (e.t === 'sym') {
+      for (const p of symCorners(e)) grow(b, p)
+      const n = nameBox(e)
+      if (n) grow(grow(b, { x: n.cx - n.w / 2, y: n.cy - n.h / 2 }), { x: n.cx + n.w / 2, y: n.cy + n.h / 2 })
+    } else if (e.t === 'text') {
       const s = labelSize(e)
       const [w, h] = e.rot === 90 ? [s.h, s.w] : [s.w, s.h]
       grow(grow(b, { x: e.x - w / 2, y: e.y - h / 2 }), { x: e.x + w / 2, y: e.y + h / 2 })

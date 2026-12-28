@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { visualCenter, wallLen } from '../src/model/geometry'
 import { closeSquare, duplicateOffset, insertCopies, makeOpening, makeRect, makeSym, makeWall, mountOnWall, patch, pick, recenterLabels, remove, setWallEnds, shiftWall, wallOf } from '../src/model/ops'
+import { hitTest } from '../src/model/hit'
+import { nameBox } from '../src/render/scene'
 import { findRooms, roomAt } from '../src/model/rooms'
-import { gridStep, snapPoint } from '../src/model/snap'
+import { nameIdeas, nextName } from '../src/model/names'
+import { fineStep, gridStep, snapPoint, stepText } from '../src/model/snap'
 import { uid } from '../src/model/types'
 import type { Conn, Doc, Opening, Wall } from '../src/model/types'
 
@@ -78,7 +81,63 @@ describe('ajuste', () => {
     expect(snapPoint(P(613, 28), { ...base, on: false, doc: [], from: P(0, 0) }).p).toEqual({ x: 613, y: 28 })
   })
   it('la cuadrícula se adapta al zoom', () => {
-    expect([2, 0.36, 0.12, 0.05].map(gridStep)).toEqual([10, 50, 100, 500])
+    expect([2, 0.36, 0.12, 0.05].map((k) => gridStep(k))).toEqual([10, 50, 100, 500])
+  })
+})
+
+describe('tamaño de la cuadrícula', () => {
+  it('el elegido manda sobre el zoom, y en automático se adapta', () => {
+    expect([0.1, 0.36, 2].map((k) => gridStep(k, 25))).toEqual([25, 25, 25])
+    expect(gridStep(0.36, 0)).toBe(50)
+  })
+  it('las paredes se ajustan al cuadro elegido', () => {
+    const r = snapPoint(P(312, 10), { doc: [], on: true, step: 25, cmPerPx: 1, touch: true, from: P(0, 0) })
+    expect(r.p).toEqual({ x: 300, y: 0 })
+  })
+  it('los símbolos van a una división exacta del cuadro', () => {
+    for (const s of [2, 5, 7, 10, 15, 20, 25, 35, 50, 100, 200, 1000]) {
+      const f = fineStep(s)
+      expect(f).toBeLessThanOrEqual(10)
+      expect(s % f).toBe(0)
+    }
+    expect([10, 25, 50, 100].map(fineStep)).toEqual([10, 5, 10, 10])
+  })
+  it('con cuadros diminutos sigue alineándose con las esquinas', () => {
+    const doc = [makeWall(P(0, 0), P(800, 0), 'ext'), makeWall(P(800, 0), P(800, 600), 'ext')]
+    const o = { doc, on: true, step: 10, cmPerPx: 2.8, touch: true, from: P(800, 600) }
+    expect(snapPoint(P(24, 600), o).p).toEqual({ x: 0, y: 600 })
+  })
+  it('escribe las medidas en español', () => {
+    expect([10, 50, 100, 150].map(stepText)).toEqual(['10 cm', '50 cm', '1 m', '1,5 m'])
+  })
+})
+
+describe('nombres de símbolos', () => {
+  const a = { ...makeSym('enchufe', P(0, 0), 1), name: 'E1' }
+  const l = { ...makeSym('punto-luz', P(100, 0), 1), name: 'L1' }
+  it('propone el siguiente código libre y, a un interruptor, sus luces', () => {
+    expect(nameIdeas([a, l], makeSym('enchufe', P(0, 0), 1))[0]).toBe('E2')
+    expect(nameIdeas([a, l], makeSym('interruptor', P(0, 0), 1))).toEqual(['I1', 'L1'])
+  })
+  it('las copias no repiten número', () => {
+    expect(insertCopies([a, l], [a], 50, 0).doc[2]).toMatchObject({ name: 'E2' })
+    expect(nextName(new Set(['Nevera']), 'Nevera')).toBe('Nevera')
+  })
+  it('el nombre queda fuera del dibujo, hacia la habitación o en el lado elegido', () => {
+    const s = { ...a, rot: 90 }
+    const auto = nameBox(s)!
+    expect(auto.cx - auto.w / 2).toBeGreaterThan(40)
+    const up = nameBox({ ...s, nameAt: 'up' })!
+    expect(up.cy + up.h / 2).toBeLessThan(-20)
+    expect(nameBox({ ...a, name: undefined })).toBeNull()
+  })
+  it('a un costado del mecanismo no se mete en la pared', () => {
+    const n = nameBox({ ...a, name: 'Lavavajillas', rot: 90, nameAt: 'down' })!
+    expect(n.cx - n.w / 2).toBeGreaterThanOrEqual(3.9)
+  })
+  it('se elige el símbolo tocando su nombre', () => {
+    const n = nameBox(l)!
+    expect(hitTest([l], P(n.cx + n.w / 2, n.cy), 5, 1)?.id).toBe(l.id)
   })
 })
 

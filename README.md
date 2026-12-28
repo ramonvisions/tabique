@@ -77,8 +77,12 @@ npm run preview    # sirve dist/ para probarla como estará publicada
 | Poner una luz | Tocar la habitación: se alinea con su centro y con las otras luces |
 | Unir un interruptor con su luz | *Símbolos > Dibujar conexión*, y arrastrar de uno a otro. Tocar un hueco añade un giro |
 | Nombrar una habitación | *Nombre*, tocar dentro y elegir |
+| Poner nombre a un símbolo | *Nombre*, tocar el símbolo y elegir o escribir (E1, Nevera…). En *Ajustes* se cambia el lado |
+| Cambiar el tamaño de la cuadrícula | Tocar la medida de la esquina inferior izquierda y elegir: automático, 10 cm a 2 m u otra |
 | Mover o cambiar algo | *Seleccionar*, tocarlo y arrastrarlo. *Ajustes* abre tamaño, giro y medidas |
 | Elegir varios elementos | Mantener pulsado uno y tocar los demás |
+
+El dibujo se ajusta al tamaño de cuadro elegido. En automático, el cuadro cambia con el zoom.
 
 Al mover una pared la siguen las que están unidas a ella, sus puertas y sus mecanismos, para que las habitaciones no se abran.
 
@@ -108,7 +112,7 @@ Decisiones que conviene conocer antes de tocar el código:
 - **PDF propio y vectorial.** `render/pdf.ts` escribe el archivo directamente, con la tipografía incrustada. Sustituye a una librería de cientos de KB.
 - **El plano es inmutable.** Cada cambio crea una lista nueva; deshacer es volver a la anterior.
 - **Guardado.** Cada cambio se escribe en IndexedDB a los 350 ms. Si la app se cierra antes, `localStorage` hace de red de seguridad hasta la siguiente apertura.
-- **Unidades.** Las coordenadas están en centímetros.
+- **Unidades.** Las coordenadas están en centímetros. El tamaño de la cuadrícula es una preferencia del dispositivo, no del plano.
 
 Para añadir un símbolo basta con su clave en `model/types.ts` y su dibujo en `symbols/library.ts`: aparece solo en la biblioteca, la leyenda y las exportaciones.
 

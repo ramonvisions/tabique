@@ -1,3 +1,4 @@
+import { PAPER } from './palette'
 import { BASELINE, FONT, isText } from './prims'
 import type { Node, Prim } from './prims'
 
@@ -26,6 +27,13 @@ function paintPrim(ctx: CanvasRenderingContext2D, p: Prim) {
     ctx.font = `${p.wt ?? 500} 100px "${FONT}", "Helvetica Neue", Arial, sans-serif`
     ctx.textAlign = p.a === 'middle' ? 'center' : p.a === 'end' ? 'right' : 'left'
     ctx.textBaseline = 'alphabetic'
+    if (p.halo) {
+      ctx.strokeStyle = PAPER
+      ctx.lineWidth = p.halo / k
+      ctx.lineJoin = 'round'
+      ctx.setLineDash([])
+      ctx.strokeText(p.t, 0, 100 * BASELINE)
+    }
     ctx.fillStyle = p.f
     ctx.fillText(p.t, 0, 100 * BASELINE)
     ctx.restore()

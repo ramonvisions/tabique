@@ -8,6 +8,7 @@
 import f500 from '../assets/barlow-500.ttf?inline'
 import f600 from '../assets/barlow-600.ttf?inline'
 import { fontMetrics, textWidth, winAnsi } from './metrics'
+import { PAPER } from './palette'
 import { BASELINE, isText } from './prims'
 import type { Node, PathPrim, TextPrim } from './prims'
 
@@ -62,9 +63,9 @@ function textOps(p: TextPrim, out: string[]) {
   const x = p.x + dx * c - by * s
   const y = p.y + dx * s + by * c
   // El eje Y de la página va invertido; el texto se vuelve a enderezar aquí.
-  out.push(
-    `BT /${wt === 600 ? 'F2' : 'F1'} ${num(p.size)} Tf ${rgb(p.f)} rg ${num(c)} ${num(s)} ${num(s)} ${num(-c)} ${num(x)} ${num(y)} Tm (${encode(p.t)}) Tj ET`
-  )
+  const place = `/${wt === 600 ? 'F2' : 'F1'} ${num(p.size)} Tf ${num(c)} ${num(s)} ${num(s)} ${num(-c)} ${num(x)} ${num(y)} Tm (${encode(p.t)}) Tj`
+  if (p.halo) out.push(`${rgb(PAPER)} RG ${num(p.halo)} w 1 j [] 0 d BT 1 Tr ${place} 0 Tr ET`)
+  out.push(`${rgb(p.f)} rg BT ${place} ET`)
 }
 
 function nodeOps(n: Node, out: string[]) {

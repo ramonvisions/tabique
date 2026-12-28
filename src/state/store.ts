@@ -18,6 +18,8 @@ export interface Settings {
   grid: boolean
   snap: boolean
   measures: boolean
+  /** Lado de cada cuadro en cm; 0 = automático según el zoom. */
+  step: number
 }
 
 /** Ayudas visuales de un gesto en curso (en coordenadas del plano). */
@@ -108,7 +110,7 @@ export const initial: State = {
   multi: false,
   props: false,
   naming: null,
-  settings: { grid: true, snap: true, measures: false },
+  settings: { grid: true, snap: true, measures: false, step: 0 },
   panel: null,
   save: 'saved',
   clipboard: [],

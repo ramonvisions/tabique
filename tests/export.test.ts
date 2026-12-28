@@ -5,11 +5,11 @@ import { makeRect, makeSym } from '../src/model/ops'
 import { fromBackup, toBackup } from '../src/state/transfer'
 import { SYM_ORDER } from '../src/symbols/library'
 import { uid } from '../src/model/types'
-import type { Conn, Doc } from '../src/model/types'
+import type { Conn, Doc, Sym } from '../src/model/types'
 
 const P = (x: number, y: number) => ({ x, y })
 const opts = { name: 'Casa (Ñ) de mamá', date: new Date(2026, 0, 2), legend: true, measures: false, orientation: 'auto' as const }
-const a = makeSym('interruptor', P(50, 50), 1)
+const a: Sym = { ...makeSym('interruptor', P(50, 50), 1), name: 'I1 (salón)', nameAt: 'up' }
 const b = makeSym('punto-luz', P(300, 200), 1)
 const c: Conn = { id: uid(), t: 'conn', a: a.id, b: b.id, pts: [P(100, 200)], kind: 'mando', shape: 'esquina' }
 const doc: Doc = [...makeRect([], P(0, 0), P(1000, 500), 'ext'), a, b, c]
@@ -23,6 +23,7 @@ describe('hoja', () => {
   it('la leyenda contiene solo lo utilizado', () => {
     const t = composeSheet(doc, opts).nodes.flatMap(textsOf)
     expect(t).toContain('Interruptor simple')
+    expect(t).toContain('I1 (salón)')
     expect(t).toContain('Punto de luz')
     expect(t).toContain('Mando de luz')
     expect(t).not.toContain('Enchufe')

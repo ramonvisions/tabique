@@ -2,7 +2,7 @@ import { distToPoly, pointAt, projectOnWall, rotate, wallDir } from './geometry'
 import { symOf, wallOf } from './ops'
 import type { Doc, El, Pt } from './types'
 import { connPath } from '../render/connection'
-import { labelSize } from '../render/scene'
+import { labelSize, nameBox } from '../render/scene'
 import { SYMBOLS } from '../symbols/library'
 
 /** Distancia (cm) de un punto a una caja girada; 0 si está dentro. */
@@ -17,7 +17,10 @@ export function distTo(doc: Doc, e: El, p: Pt): number {
       return Math.max(0, projectOnWall(p, e).d - e.th / 2)
     case 'sym': {
       const b = SYMBOLS[e.s].box
-      return boxDist(p, e.x, e.y, e.rot, b.x0 * e.k, b.y0 * e.k, b.x1 * e.k, b.y1 * e.k)
+      const d = boxDist(p, e.x, e.y, e.rot, b.x0 * e.k, b.y0 * e.k, b.x1 * e.k, b.y1 * e.k)
+      // Tocar el nombre también elige el símbolo.
+      const n = nameBox(e)
+      return n ? Math.min(d, boxDist(p, n.cx, n.cy, 0, -n.w / 2, -n.h / 2, n.w / 2, n.h / 2) + 2) : d
     }
     case 'text': {
       const s = labelSize(e)

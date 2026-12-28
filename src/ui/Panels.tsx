@@ -1,9 +1,11 @@
 /** Biblioteca, nombres, instalación, diálogos y avisos. */
 import { useEffect, useRef, useState } from 'react'
+import { nameIdeas } from '../model/names'
 import { find } from '../model/ops'
-import { saveName, setTool, undo } from '../state/actions'
+import { closeNaming, saveName, setTool, undo } from '../state/actions'
 import { isIOS } from '../state/files'
 import { get, set, useStore } from '../state/store'
+import { SYMBOLS } from '../symbols/library'
 import { LibraryGrid } from './Bars'
 import { Icon } from './Icon'
 import { Page } from './bits'
@@ -42,14 +44,15 @@ export function Naming() {
   const n = useStore((s) => s.naming)!
   const doc = useStore((s) => s.doc)
   const old = n.id ? find(doc, n.id) : undefined
-  const before = old?.t === 'text' ? old.text : ''
+  const sym = old?.t === 'sym' ? old : null
+  const before = (old?.t === 'text' ? old.text : sym?.name) ?? ''
   const [v, setV] = useState(before)
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => {
     setV(before)
     if (before) ref.current?.select()
   }, [n, before])
-  const list = suggestions(doc)
+  const list = sym ? nameIdeas(doc, sym) : suggestions(doc)
   return (
     <form
       className="nombrar"
@@ -64,20 +67,25 @@ export function Naming() {
           value={v}
           onChange={(e) => setV(e.target.value)}
           placeholder="Escribe un nombre"
-          aria-label="Nombre de la habitación o texto"
-          autoCapitalize="characters"
+          aria-label={sym ? `Nombre de ${SYMBOLS[sym.s].name}` : 'Nombre de la habitación o texto'}
+          autoCapitalize={sym ? 'sentences' : 'characters'}
           autoCorrect="off"
           enterKeyHint="done"
-          maxLength={80}
+          maxLength={sym ? 40 : 80}
         />
         <button type="submit" className="principal">
           {before ? 'Cambiar' : 'Añadir'}
         </button>
-        <button type="button" className="cerrar" aria-label="Cerrar" onClick={() => set({ naming: null, room: null })}>
+        <button type="button" className="cerrar" aria-label="Cerrar" onClick={closeNaming}>
           <Icon n="close" />
         </button>
       </div>
       <div className="fichas">
+        {sym && before && (
+          <button type="button" className="ficha quitar" onClick={() => saveName('')}>
+            Quitar nombre
+          </button>
+        )}
         {list.map((t) => (
           <button key={t} type="button" className="ficha" onClick={() => saveName(t)}>
             {t}
@@ -152,7 +160,8 @@ export function DialogBox() {
 }
 
 export function Toast() {
-  const t = useStore((s) => s.toast)
+  // Mientras se escribe un nombre, el aviso taparía el campo.
+  const t = useStore((s) => (s.naming ? null : s.toast))
   return (
     <div className="aviso-zona" role="status" aria-live="polite">
       {t && (

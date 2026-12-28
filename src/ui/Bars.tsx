@@ -8,6 +8,7 @@ import { Icon } from './Icon'
 import type { IconName } from './Icon'
 import { SymIcon } from './Prims'
 import { Switch } from './bits'
+import { gridStep, stepText } from '../model/snap'
 
 const SAVE_TEXT = {
   saved: 'Guardado',
@@ -152,6 +153,57 @@ export function LibraryGrid({ current }: { current: string | null }) {
   )
 }
 
+const STEPS = [0, 10, 20, 25, 50, 100, 200]
+
+/** Medida de cada cuadro: automática, una habitual o la que se escriba. */
+function GridSize({ value, onChange }: { value: number; onChange: (cm: number) => void }) {
+  const own = !STEPS.includes(value)
+  const ask = () =>
+    set({
+      dialog: {
+        kind: 'number',
+        title: 'Lado de cada cuadro',
+        value: String(value || 50),
+        unit: 'centímetros',
+        ok: 'Aplicar',
+        done: (v) => {
+          const cm = Math.round(parseFloat(v.replace(',', '.')))
+          if (Number.isFinite(cm)) onChange(Math.min(1000, Math.max(2, cm)))
+        }
+      }
+    })
+  return (
+    <div className="cuadros">
+      <span className="rotulo">Tamaño del cuadro</span>
+      <div role="radiogroup" aria-label="Tamaño del cuadro">
+        {STEPS.map((s) => (
+          <button key={s} type="button" role="radio" aria-checked={value === s} onClick={() => onChange(s)}>
+            {s ? stepText(s) : 'Auto'}
+          </button>
+        ))}
+        <button type="button" role="radio" aria-checked={own} onClick={ask}>
+          {own ? stepText(value) : 'Otro…'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** Cuánto mide ahora cada cuadro. Tocarlo abre las opciones de vista. */
+export function GridTag() {
+  const step = useStore((s) => gridStep(s.view.k, s.settings.step))
+  const show = useStore((s) => s.settings.grid && s.panel !== 'view')
+  if (!show) return null
+  return (
+    <button type="button" className="medida-cuadro" aria-label={`Cada cuadro mide ${stepText(step)}. Cambiar`} onClick={() => set({ panel: 'view' })}>
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+        <path d="M1.5 1.5h11v11h-11z" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+      {stepText(step)}
+    </button>
+  )
+}
+
 /** Botones flotantes de vista. */
 export function ViewButtons({ wide }: { wide: boolean }) {
   const open = useStore((s) => s.panel === 'view')
@@ -166,6 +218,7 @@ export function ViewButtons({ wide }: { wide: boolean }) {
       {open && (
         <div className="vista-panel" role="group" aria-label="Opciones de vista">
           <Switch label="Cuadrícula" on={v.grid} onChange={(grid) => put({ grid })} />
+          <GridSize value={v.step} onChange={(step) => put({ step })} />
           <Switch label="Ajustar al dibujar" hint="Líneas rectas y alineadas" on={v.snap} onChange={(snap) => put({ snap })} />
           <Switch label="Medidas" hint="Longitud de cada pared" on={v.measures} onChange={(measures) => put({ measures })} />
         </div>

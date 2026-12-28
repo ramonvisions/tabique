@@ -17,9 +17,15 @@ import { NodeView } from './Prims'
 const pts = (p: Pt[]) => p.map((q) => `${q.x},${q.y}`).join(' ')
 
 /** Cuadrícula en píxeles de pantalla: siempre nítida, sea cual sea el zoom. */
-function Grid({ view, w, h }: { view: View; w: number; h: number }) {
-  const step = gridStep(view.k)
-  const big = step === 10 ? 5 : step === 50 ? 2 : 5
+function Grid({ view, w, h, chosen }: { view: View; w: number; h: number; chosen: number }) {
+  let step = gridStep(view.k, chosen)
+  // Líneas fuertes cada medio metro o cada metro cuando el cuadro lo permite.
+  let big = step < 20 && 50 % step === 0 ? 50 / step : step < 100 && 100 % step === 0 ? 100 / step : 5
+  // De lejos se juntarían demasiado: se dibujan solo algunas, siempre sobre la cuadrícula real.
+  while (step * view.k < 6) {
+    step *= big
+    big = 5
+  }
   const s = step * view.k
   let thin = ''
   let bold = ''
@@ -156,7 +162,7 @@ export function Canvas() {
 
   return (
     <svg ref={ref} className={`lienzo ${tool === 'select' ? '' : 'dibujo'}`} role="application" aria-label="Plano de la vivienda">
-      {settings.grid && size.w > 0 && <Grid view={view} w={size.w} h={size.h} />}
+      {settings.grid && size.w > 0 && <Grid view={view} w={size.w} h={size.h} chosen={settings.step} />}
       <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`}>
         {lit && <polygon className="habitacion" points={pts(lit.poly)} />}
         {items.map((i) => (

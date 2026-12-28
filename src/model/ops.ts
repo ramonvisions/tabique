@@ -12,6 +12,7 @@ import {
   wallLen,
   normDeg
 } from './geometry'
+import { nextName } from './names'
 import { findRooms, roomAt } from './rooms'
 import { DOOR_W, uid, WALL_TH, WINDOW_W } from './types'
 import type { Doc, El, Id, Label, Opening, Pt, Sym, SymKey, Wall, WallKind } from './types'
@@ -281,6 +282,7 @@ export function insertCopies(doc: Doc, els: readonly El[], dx: number, dy: numbe
   const map = new Map<Id, Id>()
   for (const e of els) map.set(e.id, uid())
   const out: El[] = []
+  const names = new Set(doc.flatMap((e) => (e.t === 'sym' && e.name ? [e.name] : [])))
   for (const e of els) {
     const id = map.get(e.id)!
     if (e.t === 'wall') out.push({ ...e, id, x1: e.x1 + dx, y1: e.y1 + dy, x2: e.x2 + dx, y2: e.y2 + dy })
@@ -288,6 +290,7 @@ export function insertCopies(doc: Doc, els: readonly El[], dx: number, dy: numbe
       const { on, ...rest } = e
       const s: Sym = { ...rest, id, x: e.x + dx, y: e.y + dy }
       if (on && map.has(on)) s.on = map.get(on)
+      if (s.name) names.add((s.name = nextName(names, s.name)))
       out.push(s)
     } else if (e.t === 'text') out.push({ ...e, id, x: e.x + dx, y: e.y + dy, auto: false })
     else if (e.t === 'conn') {

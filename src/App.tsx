@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import {
+  closeNaming,
   copySelected,
   duplicateSelected,
   fitView,
@@ -15,7 +16,7 @@ import {
   undo
 } from './state/actions'
 import { get, set, useStore } from './state/store'
-import { SideBar, ToolBar, TOOL_KEYS, TopBar, ViewButtons } from './ui/Bars'
+import { GridTag, SideBar, ToolBar, TOOL_KEYS, TopBar, ViewButtons } from './ui/Bars'
 import { Canvas } from './ui/Canvas'
 import { Export } from './ui/Export'
 import { DialogBox, InstallHelp, LibrarySheet, Naming, Toast } from './ui/Panels'
@@ -62,7 +63,7 @@ function onKey(e: KeyboardEvent) {
   if (k === 'delete' || k === 'backspace') run(removeSelected)
   else if (k === 'escape') {
     if (s.wire) set({ wire: null, hud: null })
-    else if (s.naming) set({ naming: null, room: null })
+    else if (s.naming) closeNaming()
     else if (s.sel.length || s.room) set({ sel: [], multi: false, room: null })
     else setTool('select')
   } else if (k === 'r') run(() => selected().forEach((el) => rotateBy(el, 90)))
@@ -115,6 +116,7 @@ export function App() {
       <Blank />
       <TopBar />
       {wide && <SideBar />}
+      {wide && <GridTag />}
       {wide && <ViewButtons wide />}
       {wide && <Props wide />}
       <Strip wide={wide} />

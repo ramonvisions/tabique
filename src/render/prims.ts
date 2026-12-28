@@ -36,6 +36,8 @@ export interface TextPrim {
   rot?: number
   /** Se mantiene derecho aunque el símbolo esté girado. */
   up?: boolean
+  /** Borde blanco alrededor de las letras, para leerlas encima de una línea. */
+  halo?: number
 }
 
 export type Prim = PathPrim | TextPrim

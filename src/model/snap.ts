@@ -98,8 +98,8 @@ export function snapPoint(raw: Pt, o: SnapOpts): SnapResult {
 
   // Alineación con esquinas ya dibujadas y, si no la hay, cuadrícula.
   const guides: Guide[] = []
-  const ax = lock === 'v' ? null : nearest(walls, 'x', q.x, rAlign, o.step)
-  const ay = lock === 'h' ? null : nearest(walls, 'y', q.y, rAlign, o.step)
+  const ax = lock === 'v' ? null : nearest(walls, 'x', q.x, rAlign, o)
+  const ay = lock === 'h' ? null : nearest(walls, 'y', q.y, rAlign, o)
   if (lock !== 'v') q.x = ax ? ax.x : toStep(q.x, o.step)
   if (lock !== 'h') q.y = ay ? ay.y : toStep(q.y, o.step)
   if (ax && Math.abs(ax.y - q.y) > 1) guides.push({ a: ax, b: { ...q } })
@@ -114,9 +114,11 @@ const inside = (v: number, a: number, b: number, fallback: number) =>
  * Esquina con la que alinearse. Pesa más que la cuadrícula: al cerrar una
  * habitación importa quedar a escuadra con la primera pared.
  */
-function nearest(walls: Wall[], axis: 'x' | 'y', v: number, tol: number, step: number): Pt | null {
+function nearest(walls: Wall[], axis: 'x' | 'y', v: number, tol: number, o: SnapOpts): Pt | null {
   let best: Pt | null = null
-  let d = Math.min(tol, Math.abs(v - toStep(v, step)) / 0.6 + 1)
+  // En cuadros más pequeños que la yema del dedo nadie apunta a una línea concreta.
+  const tiny = o.step / o.cmPerPx < 11 ? (o.touch ? 10 : 5) * o.cmPerPx : 0
+  let d = Math.min(tol, Math.max(tiny, Math.abs(v - toStep(v, o.step)) / 0.6 + 1))
   for (const w of walls)
     for (const e of [p1(w), p2(w)]) {
       const k = Math.abs(e[axis] - v)
@@ -128,8 +130,25 @@ function nearest(walls: Wall[], axis: 'x' | 'y', v: number, tol: number, step: n
   return best
 }
 
-/** Paso de cuadrícula adecuado al zoom: 10 cm, 50 cm, 1 m o 5 m. */
-export function gridStep(pxPerCm: number): number {
+/**
+ * Paso de la cuadrícula en cm. Con `chosen` a 0 se adapta al zoom: 10 cm,
+ * 50 cm, 1 m o 5 m.
+ */
+export function gridStep(pxPerCm: number, chosen = 0): number {
+  if (chosen) return chosen
   for (const s of [10, 50, 100, 500]) if (s * pxPerCm >= 11) return s
   return 1000
 }
+
+/**
+ * Paso para colocar símbolos: una división exacta del cuadro, de 10 cm como
+ * mucho, para que siempre encajen con las líneas que se ven.
+ */
+export function fineStep(step: number): number {
+  let n = Math.ceil(step / 10)
+  while (step % n) n++
+  return step / n
+}
+
+/** 50 -> "50 cm", 150 -> "1,5 m" */
+export const stepText = (cm: number) => (cm < 100 ? `${cm} cm` : `${String(cm / 100).replace('.', ',')} m`)

@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { PAPER } from '../render/palette'
 import { BASELINE, isText, toPathData } from '../render/prims'
 import type { Node } from '../render/prims'
 import { SYMBOLS } from '../symbols/library'
@@ -20,6 +21,10 @@ export const NodeView = memo(function NodeView({ n }: { n: Node }) {
             fontWeight={p.wt ?? 500}
             fill={p.f}
             textAnchor={p.a ?? 'start'}
+            stroke={p.halo ? PAPER : undefined}
+            strokeWidth={p.halo}
+            strokeLinejoin="round"
+            paintOrder="stroke"
             transform={p.rot ? `rotate(${p.rot} ${p.x} ${p.y})` : undefined}
           >
             {p.t}

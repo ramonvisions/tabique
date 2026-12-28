@@ -76,7 +76,13 @@ export interface Sym {
   k: number
   /** Pared a la que está pegado, si lo está. */
   on?: Id
+  /** Nombre que se escribe junto al símbolo. */
+  name?: string
+  /** Lado en el que va el nombre; si falta, se elige solo. */
+  nameAt?: Side
 }
+
+export type Side = 'left' | 'up' | 'down' | 'right'
 
 /** Nombre de habitación o texto libre. (x, y) es el centro. */
 export interface Label {

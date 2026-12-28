@@ -1,6 +1,7 @@
 /** Franja contextual: opciones de la herramienta o acciones del elemento elegido. */
 import { meters, normDeg, wallLen } from '../model/geometry'
 import { find, labelIn } from '../model/ops'
+import { symTitle } from '../model/names'
 import { roomAt } from '../model/rooms'
 import { LABEL_SIZE, WALL_TH } from '../model/types'
 import type { Conn, ConnKind, ConnShape, Doc, El } from '../model/types'
@@ -24,7 +25,7 @@ import {
 } from '../state/actions'
 import { get, set, useStore } from '../state/store'
 import { SYMBOLS } from '../symbols/library'
-import { ViewButtons } from './Bars'
+import { GridTag, ViewButtons } from './Bars'
 import { Act, Hold, Segmented, Stepper } from './bits'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
@@ -42,6 +43,7 @@ export function Strip({ wide }: { wide: boolean }) {
   const tool = (!e || s.tool !== 'select') && toolRow(s, wide)
   return (
     <div className="franja">
+      {!wide && !s.props && <GridTag />}
       {!wide && !s.props && <ViewButtons wide={false} />}
       {!wide && <Props wide={false} />}
       <div data-bar="strip">
@@ -120,7 +122,7 @@ function toolRow(s: ReturnType<typeof get>, wide: boolean) {
     case 'conn':
       return <Hint>Toca un símbolo y después el otro, o arrastra de uno a otro</Hint>
     case 'text':
-      return <Hint>Toca dentro de una habitación</Hint>
+      return <Hint>Toca una habitación o un símbolo</Hint>
     case 'erase':
       return <Hint>Toca lo que quieras borrar o pasa el dedo por encima</Hint>
     default: {
@@ -264,7 +266,12 @@ function Actions({ e, wide }: { e: El; wide: boolean }) {
           }}
         />
       )}
-      {e.t === 'sym' && <Act icon="rotate" label="Girar" onClick={() => rotateBy(e, 90)} />}
+      {e.t === 'sym' && (
+        <>
+          <Act icon="text" label="Nombre" onClick={() => set({ naming: { at: e, id: e.id, auto: false } })} />
+          <Act icon="rotate" label="Girar" onClick={() => rotateBy(e, 90)} />
+        </>
+      )}
       {e.t === 'door' && (
         <>
           <Act icon="flipH" label="Bisagra" onClick={() => change(e, { hinge: e.hinge ? 0 : 1 })} />
@@ -285,6 +292,13 @@ function Actions({ e, wide }: { e: El; wide: boolean }) {
   )
 }
 
+const ARROWS = [
+  ['left', 'la izquierda', -5, 0],
+  ['up', 'arriba', 0, -5],
+  ['down', 'abajo', 0, 5],
+  ['right', 'la derecha', 5, 0]
+] as const
+
 const TITLES = { wall: 'Pared', door: 'Puerta', window: 'Ventana', text: 'Texto', sym: '', conn: 'Conexión' }
 
 /** Ventana de propiedades del elemento seleccionado. */
@@ -292,7 +306,7 @@ export function Props({ wide }: { wide: boolean }) {
   const s = useStore((x) => x)
   const e = s.sel.length === 1 && !s.multi ? find(s.draft ?? s.doc, s.sel[0]) : undefined
   if (!e || e.t === 'conn' || s.naming || (!wide && !s.props) || (wide && s.draft && !find(s.doc, e.id))) return null
-  const title = e.t === 'sym' ? SYMBOLS[e.s].name : e.t === 'wall' && e.kind === 'int' ? 'Tabique' : TITLES[e.t]
+  const title = e.t === 'sym' ? symTitle(e) : e.t === 'wall' && e.kind === 'int' ? 'Tabique' : TITLES[e.t]
   const ask = (t: string, value: number, done: (cm: number) => void) =>
     set({
       dialog: {
@@ -351,17 +365,28 @@ export function Props({ wide }: { wide: boolean }) {
         />
       )}
       {e.t === 'sym' && <Stepper label="Giro" value={`${normDeg(e.rot)}°`} dec={() => turn(-15)} inc={() => turn(15)} />}
+      {e.t === 'sym' && e.name && (
+        <div className="fila">
+          <span className="rotulo">Lado del nombre</span>
+          <div className="paso flechas" role="group" aria-label="Lado del nombre">
+            {ARROWS.map(([icon, name]) => (
+              <button
+                key={icon}
+                type="button"
+                aria-label={`Nombre hacia ${name}`}
+                aria-pressed={e.nameAt === icon}
+                onClick={() => change(e, { nameAt: e.nameAt === icon ? undefined : icon })}
+              >
+                <Icon n={icon} size={20} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="fila">
         <span className="rotulo">Mover</span>
         <div className="paso flechas">
-          {(
-            [
-              ['left', 'la izquierda', -5, 0],
-              ['up', 'arriba', 0, -5],
-              ['down', 'abajo', 0, 5],
-              ['right', 'la derecha', 5, 0]
-            ] as const
-          ).map(([icon, name, x, y]) => (
+          {ARROWS.map(([icon, name, x, y]) => (
             <Hold key={icon} label={`Mover hacia ${name}`} onStep={() => nudge(x, y)}>
               <Icon n={icon} size={20} />
             </Hold>

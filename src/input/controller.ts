@@ -14,11 +14,11 @@ import { dist, meters, wallLen } from '../model/geometry'
 import { hitTest, distTo } from '../model/hit'
 import { closeSquare, find, makeOpening, makeRect, makeSym, makeWall, remove, symOf, labelIn } from '../model/ops'
 import { roomAt } from '../model/rooms'
-import { gridStep, snapPoint } from '../model/snap'
+import { fineStep, gridStep, snapPoint } from '../model/snap'
 import type { Conn, ConnKind, Doc, El, Id, Pt, SymKey } from '../model/types'
 import { uid } from '../model/types'
 import { symCorners } from '../render/scene'
-import { commit, rooms, select, toast, toWorld, zoomAt } from '../state/actions'
+import { closeNaming, commit, rooms, select, toast, toWorld, zoomAt } from '../state/actions'
 import { get, set } from '../state/store'
 import { dragHandle, dragSelection, dropBend, placeSym } from './drag'
 import type { Ctx } from './drag'
@@ -36,7 +36,7 @@ interface Action {
 
 const ctx = (touch: boolean): Ctx => {
   const s = get()
-  return { doc: s.doc, rooms: rooms(s.doc), on: s.settings.snap, k: s.view.k, touch }
+  return { doc: s.doc, rooms: rooms(s.doc), on: s.settings.snap, k: s.view.k, step: gridStep(s.view.k, s.settings.step), touch }
 }
 
 /** Pasos de 5 cm en una pared; sin ajuste, posición libre. */
@@ -96,7 +96,7 @@ export function attachGestures(el: SVGSVGElement): () => void {
     const kind = s.tool === 'int' ? 'int' : 'ext'
     const opt = () => {
       const { view, settings } = get()
-      return { doc: s.doc, on: settings.snap, step: gridStep(view.k), cmPerPx: 1 / view.k, touch }
+      return { doc: s.doc, on: settings.snap, step: gridStep(view.k, settings.step), cmPerPx: 1 / view.k, touch }
     }
     const a = snapPoint(startW, opt()).p
     let doc: Doc | null = null
@@ -191,7 +191,8 @@ export function attachGestures(el: SVGSVGElement): () => void {
   const connect = (touch: boolean): Action => {
     const s = get()
     const hit = symUnder(startW, touch)
-    const snapBend = (w: Pt): Pt => (s.settings.snap ? { x: Math.round(w.x / 10) * 10, y: Math.round(w.y / 10) * 10 } : w)
+    const f = fineStep(gridStep(s.view.k, s.settings.step))
+    const snapBend = (w: Pt): Pt => (s.settings.snap ? { x: Math.round(w.x / f) * f, y: Math.round(w.y / f) * f } : w)
     if (!s.wire && !hit) {
       const p = pan()
       return {
@@ -236,6 +237,8 @@ export function attachGestures(el: SVGSVGElement): () => void {
         if (!tap) return
         const old = hitTest(s.doc, w, touch ? 12 : 6, 1 / s.view.k, (e) => e.t === 'text')
         if (old?.t === 'text') return set({ naming: { at: old, id: old.id, auto: !!old.auto }, sel: [old.id] })
+        const sym = hitTest(s.doc, w, touch ? 6 : 2, 1 / s.view.k, (e) => e.t === 'sym')
+        if (sym?.t === 'sym') return set({ naming: { at: sym, id: sym.id, auto: false }, sel: [sym.id], room: null })
         const r = roomAt(rooms(s.doc), w)
         const free = r && !labelIn(s.doc, r.poly)
         set({ naming: { at: free ? r.center : w, id: null, auto: !!free }, sel: [], room: free ? w : null })
@@ -454,7 +457,7 @@ export function attachGestures(el: SVGSVGElement): () => void {
     }
     if (pointers.size > 2 || blocked) return
     if (get().naming) {
-      set({ naming: null, room: null })
+      closeNaming()
       blocked = true
       return
     }

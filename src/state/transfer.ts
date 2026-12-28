@@ -41,6 +41,9 @@ function readEl(v: unknown): El | null {
       const s = { id, t: 'sym', s: v.s, x, y, rot: num(v.rot, -360, 360) ?? 0, k: num(v.k, 0.2, 5) ?? 1 } as Sym
       const on = str(v.on, 60)
       if (on) s.on = on
+      const name = str(v.name, 40)
+      if (name) s.name = name
+      if (['left', 'up', 'down', 'right'].includes(v.nameAt as string)) s.nameAt = v.nameAt as Sym['nameAt']
       return s
     }
     case 'text': {

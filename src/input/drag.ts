@@ -16,7 +16,7 @@ import {
 } from '../model/ops'
 import { roomAt } from '../model/rooms'
 import type { Room } from '../model/rooms'
-import { gridStep, snapPoint } from '../model/snap'
+import { fineStep, snapPoint } from '../model/snap'
 import type { Guide } from '../model/snap'
 import type { Doc, Id, Opening, Pt, Sym, Wall } from '../model/types'
 import { SYMBOLS } from '../symbols/library'
@@ -26,6 +26,8 @@ export interface Ctx {
   rooms: Room[]
   on: boolean
   k: number
+  /** Paso de la cuadrícula en uso (cm). */
+  step: number
   touch: boolean
 }
 
@@ -37,13 +39,14 @@ export interface Drag {
 const near = (v: number, to: number, tol: number) => Math.abs(v - to) < tol
 const round = (v: number, s: number) => Math.round(v / s) * s
 
-/** Alinea un punto con el centro de su habitación, con otros símbolos o cada 10 cm. */
+/** Alinea un punto con el centro de su habitación, con otros símbolos o con la cuadrícula. */
 export function snapFree(p: Pt, c: Ctx, skip?: Id): { p: Pt; guides: Guide[]; centered: boolean } {
   if (!c.on) return { p, guides: [], centered: false }
   const tol = (c.touch ? 9 : 6) / c.k
   const r = roomAt(c.rooms, p)
   const others = c.doc.filter((e): e is Sym => e.t === 'sym' && e.id !== skip && SYMBOLS[e.s].mount === 'free')
-  const q = { x: round(p.x, 10), y: round(p.y, 10) }
+  const f = fineStep(c.step)
+  const q = { x: round(p.x, f), y: round(p.y, f) }
   const refs: Pt[] = r ? [r.center, ...others] : others
   const gx = refs.find((o) => near(p.x, o.x, tol) && dist(o, p) < 1500)
   const gy = refs.find((o) => near(p.y, o.y, tol) && dist(o, p) < 1500)
@@ -69,7 +72,7 @@ export function placeSym(s: Sym, raw: Pt, c: Ctx): { s: Sym; guides: Guide[] } {
 }
 
 export function dragWall(w: Wall, d: Pt, c: Ctx): Drag {
-  const step = gridStep(c.k)
+  const step = c.step
   const dir = wallDir(w)
   if (isJoined(c.doc, w)) {
     // Unida a otras: se desliza en perpendicular y las demás se estiran.
@@ -136,7 +139,7 @@ export function dragSelection(sel: readonly Id[], d: Pt, c: Ctx): Drag {
     const f = snapFree({ x: e.x + d.x, y: e.y + d.y }, c, e.id)
     return { doc: patch(c.doc, e.id, { x: f.p.x, y: f.p.y, auto: f.centered }), guides: f.guides }
   }
-  const s = c.on ? 10 : 0
+  const s = c.on ? fineStep(c.step) : 0
   return { doc: translate(c.doc, new Set(sel), s ? round(d.x, s) : d.x, s ? round(d.y, s) : d.y) }
 }
 
@@ -149,7 +152,7 @@ export function dragHandle(id: Id, key: string, p: Pt, c: Ctx): Drag & { dot?: P
     const r = snapPoint(p, {
       doc: c.doc,
       on: c.on,
-      step: gridStep(c.k),
+      step: c.step,
       cmPerPx: 1 / c.k,
       touch: c.touch,
       from: fixed,
@@ -187,7 +190,8 @@ export function dragHandle(id: Id, key: string, p: Pt, c: Ctx): Drag & { dot?: P
   }
   if (e.t === 'conn') {
     const i = Number(key.slice(1))
-    const q = c.on ? { x: round(p.x, 10), y: round(p.y, 10) } : p
+    const f = fineStep(c.step)
+    const q = c.on ? { x: round(p.x, f), y: round(p.y, f) } : p
     const pts = e.pts.slice()
     if (key[0] === 'a') pts.splice(i, 0, q)
     else pts[i] = q
